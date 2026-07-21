@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from pathlib import PureWindowsPath
 from typing import Any
 
 import instructor
@@ -180,10 +181,11 @@ class MistralAdapter(GenericAPIAdapter):
         transcription_model = self.transcription_model
         if self.transcription_model.startswith("mistral"):
             transcription_model = self.transcription_model.split("/")[-1]
-        # Normalize Windows ("\") and POSIX ("/") separators before taking the
-        # basename; on Windows `input` is a backslash path, so splitting on "/"
-        # alone would send the full path as the file name to the API.
-        file_name = str(input).replace("\\", "/").split("/")[-1]
+        # PureWindowsPath treats both "\" and "/" as separators regardless of
+        # host OS, so this yields the correct basename whether `input` is a
+        # Windows-style or POSIX-style path. A plain pathlib.Path would not:
+        # on POSIX hosts it uses PurePosixPath, which doesn't split on "\".
+        file_name = PureWindowsPath(input).name
         async with open_data_file(input, mode="rb") as f:
             transcription_response = self.mistral_client.audio.transcriptions.complete(
                 model=transcription_model,
